@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>내 인생 요약</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+        
+        :root {
+            --accent: #e11d48;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6;
+            color: #111827;
+            word-break: keep-all;
+        }
+
+        .rams-card {
+            background: #ffffff;
+            border-radius: 32px;
+            box-shadow: 0 20px 60px -15px rgba(0,0,0,0.08);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+        }
+
+        .scroll-section {
+            max-height: 380px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #e5e7eb transparent;
+        }
+
+        .scroll-section::-webkit-scrollbar { width: 4px; }
+        .scroll-section::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(52, 1fr);
+            gap: 2px;
+            min-width: 650px;
+        }
+
+        .cell { aspect-ratio: 1/1; background-color: #f3f4f6; border-radius: 1px; transition: all 0.2s; }
+        .cell:hover { transform: scale(2); z-index: 10; border-radius: 50%; }
+        .cell.past { background-color: #111827; }
+        .cell.milestone { background-color: #d4af37; box-shadow: 0 0 10px rgba(212, 175, 55, 0.4); }
+
+        .btn-black {
+            background: linear-gradient(135deg, #1f2937 0%, #000000 100%);
+            color: #fff;
+            padding: 1.25rem;
+            border-radius: 20px;
+            font-weight: 800;
+            transition: all 0.3s;
+        }
+        .btn-black:hover { transform: translateY(-4px); box-shadow: 0 15px 40px rgba(0,0,0,0.2); }
+
+        .stat-value { font-family: 'Monaco', 'Consolas', monospace; color: var(--accent); }
+        
+        /* 캡처 영역 레이아웃 수정: 겹침 방지를 위해 폭 확대 및 여백 조정 */
+        #capture-area {
+            width: 700px; /* 폭을 넓혀서 텍스트 겹침 방지 */
+            padding: 60px;
+            background: #ffffff;
+            color: #000;
+        }
+
+        .input-field {
+            background: #f9fafb;
+            border: 2px solid #f3f4f6;
+            transition: all 0.2s;
+        }
+        .input-field:focus {
+            background: #fff;
+            border-color: #000;
+            box-shadow: 0 0 0 4px rgba(0,0,0,0.05);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4 md:p-10">
+
+<div id="app" class="w-full max-w-2xl">
+    <!-- 1단계: 입력 화면 -->
+    <div id="input-screen" class="rams-card p-14 space-y-12 animate-in fade-in zoom-in duration-700">
+        <div class="text-center space-y-6">
+            <h1 class="text-6xl font-black tracking-tighter italic text-gray-900">내 인생 요약.</h1>
+            <div class="h-1.5 w-24 bg-red-500 mx-auto rounded-full"></div>
+            <p class="text-gray-400 font-black uppercase tracking-[0.3em] text-[11px]">Produced by 조성우</p>
+        </div>
+        
+        <div class="space-y-8">
+            <div class="space-y-3">
+                <label class="text-xs font-black uppercase text-gray-500 tracking-widest ml-1">이름</label>
+                <input type="text" id="userName" placeholder="이름을 입력하세요" class="input-field w-full p-6 rounded-3xl outline-none text-xl font-bold">
+            </div>
+            <div class="space-y-3">
+                <label class="text-xs font-black uppercase text-gray-500 tracking-widest ml-1">생년월일</label>
+                <input type="date" id="birthDate" class="input-field w-full p-6 rounded-3xl outline-none text-xl font-bold">
+            </div>
+            <button onclick="startAnalysis()" class="w-full btn-black text-xl tracking-tight shadow-xl">분석 시작</button>
+        </div>
+    </div>
+
+    <!-- 2단계: 대시보드 화면 -->
+    <div id="result-screen" class="hidden space-y-8 pb-32">
+        <div class="rams-card p-10 space-y-12 relative overflow-hidden">
+            <div class="absolute -top-10 -right-10 p-4 opacity-[0.02] font-black text-[15rem] pointer-events-none select-none leading-none" id="bg-age-big">00</div>
+            
+            <header class="border-b-4 border-gray-900 pb-8">
+                <div class="flex justify-between items-start">
+                    <h2 id="display-header" class="text-5xl font-black tracking-tighter"></h2>
+                    <div class="flex flex-col items-end">
+                        <span class="bg-red-500 text-white text-[10px] px-3 py-1 rounded-full font-black animate-pulse uppercase tracking-widest mb-1">Live Tracking</span>
+
+                    </div>
+                </div>
+                <div class="flex justify-between items-center mt-6">
+                    <p id="display-sub" class="text-xs font-bold text-gray-500 uppercase tracking-tighter"></p>
+                    <span class="bg-gray-100 text-gray-900 text-[10px] px-4 py-1.5 rounded-full font-black uppercase border border-gray-200" id="expectancy-label"></span>
+                </div>
+            </header>
+
+            <!-- 실시간 카운터 섹션 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-gray-900 text-white p-8 rounded-[32px] shadow-2xl transform transition hover:scale-[1.02]">
+                    <p class="text-[10px] opacity-40 font-black uppercase mb-3 tracking-widest">정밀 나이</p>
+                    <p id="rt-age" class="text-4xl font-bold stat-value">0.00000000</p>
+                </div>
+                <div class="bg-white border-4 border-gray-50 p-8 rounded-[32px] shadow-sm transform transition hover:scale-[1.02]">
+                    <p class="text-[10px] text-gray-400 font-black uppercase mb-3 tracking-widest">정밀 시간(초)</p>
+                    <p id="rt-seconds" class="text-4xl font-black tracking-tighter">0</p>
+                </div>
+            </div>
+
+            <!-- 누적 데이터 섹션 -->
+            <section>
+                <div class="flex justify-between items-end mb-6">
+                    <h3 class="text-sm font-black text-gray-900 uppercase tracking-[0.2em] flex items-center">
+                        <span class="w-2.5 h-2.5 bg-red-500 rounded-full mr-3"></span> 실시간 생존 기록부
+                    </h3>
+                </div>
+                <div id="dynamic-stats" class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <!-- JS로 데이터 삽입 -->
+                </div>
+            </section>
+
+            <!-- 인생 주단위 그리드 -->
+            <section>
+                <h3 class="text-xs font-black text-gray-500 mb-5 uppercase tracking-widest">인생 주단위 기록</h3>
+                <div class="scroll-section border-4 border-gray-50 rounded-3xl p-6 bg-gray-50/30">
+                    <div id="life-grid" class="grid-container"></div>
+                </div>
+                <div class="flex gap-6 mt-4 px-2">
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 bg-gray-900 rounded-sm"></div><span class="text-[10px] font-black text-gray-400 uppercase">지나온 길</span></div>
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 bg-gray-200 rounded-sm"></div><span class="text-[10px] font-black text-gray-400 uppercase">남은 길</span></div>
+                    <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#d4af37] rounded-sm"></div><span class="text-[10px] font-black text-gray-400 uppercase">10년 기점</span></div>
+                </div>
+            </section>
+
+            <!-- 타임라인 섹션 -->
+            <section>
+                <h3 class="text-xs font-black text-gray-500 mb-6 uppercase tracking-widest">내가 함께한 역사</h3>
+                <div id="history-box" class="scroll-section border-4 border-gray-50 rounded-3xl p-8 space-y-8 bg-white">
+                    <!-- JS로 타임라인 삽입 -->
+                </div>
+            </section>
+
+            <!-- 랜덤 멘트 -->
+            <div class="text-center py-10 bg-gray-50 rounded-[40px] border-2 border-dashed border-gray-200">
+                <p id="random-quote" class="text-2xl font-black text-gray-800 leading-snug px-8 italic"></p>
+            </div>
+        </div>
+
+        <!-- 액션 버튼 -->
+        <div class="flex flex-col sm:flex-row gap-5">
+            <button onclick="captureReport()" class="flex-[2] bg-white border-4 border-gray-900 p-6 rounded-[32px] font-black text-xl hover:bg-black hover:text-white transition-all transform active:scale-95 shadow-lg uppercase tracking-tight">리포트 이미지 저장 (SNS)</button>
+            <button onclick="location.reload()" class="flex-1 bg-gray-200 text-gray-600 p-6 rounded-[32px] font-black text-xl hover:bg-gray-300 transition-all uppercase tracking-tight">다시하기</button>
+        </div>
+
+        <footer class="text-center opacity-30 py-6">
+            <p class="text-xs font-black tracking-widest">PRODUCED BY 조성우</p>
+        </footer>
+    </div>
+</div>
+
+<!-- 캡처 전용 레이아웃 (SNS용) - 겹침 방지 수정 완료 -->
+<div id="capture-container" class="fixed -left-[10000px] top-0">
+    <div id="capture-area">
+        <div class="border-[20px] border-black p-12 relative bg-white">
+            <div class="bg-black text-white text-[12px] font-black px-4 py-1.5 inline-block mb-8 tracking-widest">OFFICIAL LIFE REPORT</div>
+            <h1 class="text-7xl font-black mb-2 italic tracking-tighter">THE LOG.</h1>
+            <p id="cap-name" class="text-4xl font-black mb-10 border-b-[10px] border-black pb-8"></p>
+            
+            <!-- 상단 핵심 지표: 정렬 개선 -->
+            <div class="grid grid-cols-2 gap-x-12 mb-12">
+                <div class="space-y-4">
+                    <p class="text-[12px] font-black text-gray-400 uppercase tracking-widest">정밀 생체 나이</p>
+                    <p id="cap-age" class="text-4xl font-black text-red-600 font-mono break-all"></p>
+                </div>
+                <div class="space-y-4">
+                    <p class="text-[12px] font-black text-gray-400 uppercase tracking-widest">누적 체류 시간(초)</p>
+                    <p id="cap-sec" class="text-4xl font-black font-mono break-all"></p>
+                </div>
+            </div>
+
+            <div class="border-t-4 border-black border-dashed my-10"></div>
+
+            <!-- 하단 통계 지표: 그리드 간격 확대 -->
+            <div id="cap-stats-list" class="grid grid-cols-2 gap-y-12 gap-x-16 mb-16">
+                <!-- JS Injected -->
+            </div>
+
+            <div class="border-t-4 border-black border-dashed my-10"></div>
+
+            <p id="cap-quote" class="text-center font-black text-3xl mb-16 px-10 italic leading-snug"></p>
+            
+            <div class="flex justify-between items-end border-t-4 border-gray-900 pt-10 mt-10">
+                <div class="text-[14px] font-black leading-tight">
+                    <span class="text-red-600">PRODUCED BY 조성우</span><br>
+                    TIME IS THE ONLY REAL CURRENCY.
+                </div>
+                <div class="text-right">
+                    <p class="text-[11px] font-black text-gray-300">SYSTEM STAMP</p>
+                    <p id="cap-date" class="text-[14px] font-black"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 오늘 날짜 이전만 선택 가능하게 설정
+    window.onload = function() {
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('birthDate').setAttribute('max', today);
+    };
+
+    let timer;
+    const quotes_base = [
+        "지금 이 순간에도 당신의 모래시계는 비워지고 있습니다.",
+        "인생은 속도가 아니라 방향입니다.",
+        "남은 월요일의 개수를 세어보면 오늘이 달라집니다.",
+        "검은색 칸은 당신이 견뎌낸 훈장입니다.",
+        "가장 늦었다고 생각할 때가 진짜 시작할 때입니다.",
+        "완벽보다 시작이 위대합니다.",
+        "당신이 낭비한 오늘은 어제 죽은 이가 갈망하던 내일입니다.",
+        "인생의 3분의 1은 꿈속에 있습니다. 나머지 3분의 2를 빛내세요.",
+        "나이는 숫자가 아니라, 당신이 쌓아온 경험의 층위입니다.",
+        "주 단위로 보면 인생은 생각보다 짧고, 하루 단위로 보면 생각보다 깁니다.",
+        "지금 숨 쉬는 공기조차 누군가에게는 기적입니다.",
+        "당신만의 전설을 쓰기에 가장 좋은 나이는 지금입니다.",
+        "좋은 디자인은 최소한의 디자인이다. 인생도 그렇습니다.",
+        "시간은 소비되는 것이 아니라, 당신이라는 작품을 조각하는 도구입니다.",
+
+        "오늘을 미루는 습관은 내일을 갉아먹습니다.",
+        "당신의 달력에는 유한함이 찍혀 있습니다.",
+        "언젠가라는 단어는 대부분 영원히 오지 않습니다.",
+        "하루는 짧지만, 하루가 모이면 인생이 됩니다.",
+        "계획 없는 열정은 방향 없는 속도입니다.",
+        "지금의 선택이 미래의 기본값이 됩니다.",
+        "시간을 죽이지 마세요. 언젠가 그 시간이 당신을 깨웁니다.",
+        "지나간 주는 돌아오지 않지만, 남은 주는 선택할 수 있습니다.",
+        "미래의 당신은 오늘의 당신에게 청구서를 보냅니다.",
+        "포기하지 않은 날들이 당신을 만듭니다.",
+        "작은 시작은 미미해 보이지만, 멈추지 않으면 거대해집니다.",
+        "당신의 인생은 아직 미완성입니다.",
+        "비교는 시간을 훔치는 가장 빠른 방법입니다.",
+        "오늘의 용기는 내일의 기준이 됩니다.",
+        "인생은 리허설이 없는 생방송입니다.",
+        "시간은 공평하지만, 사용하는 방식은 다릅니다.",
+        "오늘을 살지 않으면 내일도 살 수 없습니다.",
+        "지금 이 주는 다시 오지 않습니다.",
+        "당신의 흔적은 시간 위에 남습니다.",
+        "아무 일도 하지 않은 하루도 인생의 일부입니다.",
+        "늦었다는 생각이 가장 큰 지연입니다.",
+        "지금의 불편함은 미래의 편안함을 부릅니다.",
+        "선택하지 않는 것도 하나의 선택입니다.",
+        "당신의 집중은 당신의 인생을 드러냅니다.",
+        "시간을 관리하는 것은 곧 자신을 관리하는 일입니다.",
+        "인생은 길이가 아니라 밀도입니다.",
+        "지금 이 순간이 쌓여 당신이 됩니다.",
+        "오늘을 가볍게 쓰면 내일이 무거워집니다.",
+        "당신의 우선순위는 일정표에 적혀 있습니다.",
+        "멈춘 듯 보여도, 시간은 흐릅니다.",
+        "오늘의 한 걸음이 방향을 만듭니다.",
+        "당신은 이미 많은 날을 이겨냈습니다.",
+        "시간은 말이 없지만 모든 것을 기록합니다.",
+        "오늘의 선택은 내일의 환경이 됩니다.",
+        "당신의 인생에는 재생 버튼이 없습니다.",
+        "지금의 노력이 미래의 기본 난이도를 낮춥니다.",
+        "하루를 존중하는 사람이 인생을 존중합니다.",
+        "당신의 시간은 생각보다 비쌉니다.",
+        "오늘은 미래의 기억이 됩니다.",
+        "아직 남아 있다는 사실이 희망입니다.",
+        "당신은 시간을 지나가는 존재가 아니라, 시간을 채우는 존재입니다.",
+        "오늘의 집중이 내일의 자유를 만듭니다.",
+        "인생은 누적의 예술입니다.",
+        "지금 시작해도 충분히 빠릅니다.",
+        "오늘을 회피하면 내일이 반복됩니다.",
+        "당신의 하루는 당신을 닮아갑니다.",
+        "시간은 공짜지만, 대가는 비쌉니다.",
+        "오늘의 선택이 인생의 색을 바꿉니다.",
+        "지금 이 주는 다시 살 수 없습니다.",
+        "인생은 생각보다 짧고, 결심은 생각보다 오래 남습니다.",
+        "당신이 쌓은 하루는 사라지지 않습니다.",
+        "오늘을 미뤄서 얻은 것은 거의 없습니다.",
+        "당신의 인생은 통계가 아니라 이야기입니다.",
+        "시간은 흘러가지만, 의미는 남습니다.",
+        "오늘의 작은 선택이 인생의 방향타입니다.",
+        "당신은 이미 충분히 많은 날을 통과했습니다.",
+        "시간은 기다려주지 않지만, 기회는 준비된 자를 만납니다.",
+        "오늘을 사는 방식이 당신의 철학입니다.",
+        "인생은 한 번뿐이지만, 하루는 매일 옵니다.",
+        "지금의 노력이 미래의 당연함이 됩니다.",
+        "당신의 하루는 당신의 가치관을 배신하지 않습니다.",
+        "시간은 줄어들지만, 의미는 늘릴 수 있습니다.",
+        "오늘을 살면 내일이 덜 두렵습니다.",
+        "당신의 인생은 아직 여백이 많습니다.",
+        "지금의 선택은 미래의 풍경을 바꿉니다.",
+        "하루를 존중하면 인생이 존중받습니다.",
+        "당신은 이미 시작선 위에 서 있습니다.",
+        "오늘을 사는 사람이 인생을 바꿉니다.",
+        "시간은 흐르지만, 당신의 방향은 선택입니다.",
+        "지금 이 순간도 인생의 일부입니다.",
+        "당신의 하루는 사소하지 않습니다.",
+        "오늘을 견딘 것만으로도 충분한 날이 있습니다.",
+        "인생은 완벽함이 아니라 지속성입니다.",
+        "오늘의 선택은 내일의 기준점입니다.",
+        "당신의 시간은 당신이 허락한 것만 담습니다.",
+        "지금의 노력이 미래의 기억이 됩니다.",
+        "당신은 이미 많은 월요일을 넘겼습니다.",
+        "시간은 잃어버릴 수 있지만, 되찾을 수는 없습니다.",
+        "오늘의 작은 변화가 인생을 바꿉니다.",
+        "당신의 하루는 우연처럼 보여도 축적입니다.",
+        "지금 이 주는 당신의 것입니다.",
+        "인생은 생각보다 빠르게 지나가고, 의미는 천천히 쌓입니다.",
+        "오늘의 선택은 미래의 기본값이 됩니다.",
+        "당신의 시간은 당신이 생각하는 것보다 더 귀합니다.",
+        "오늘을 살아낸 당신은 이미 충분히 잘하고 있습니다."
+    ];
+
+    
+    function getRichQuote(name, age, expectancy) {
+        const remainingWeeks = Math.max(0, Math.floor((expectancy - age) * 52));
+        const livedWeeks = Math.max(0, Math.floor(age * 52));
+
+        const dynamicQuotes = [
+            `${name}님, 남은 ${remainingWeeks.toLocaleString()}번의 주말을 무엇으로 채우실 건가요?`,
+            `현재 ${age.toFixed(6)}세. 당신의 전성기는 아직 오지 않았습니다.`,
+            `지나온 검은 칸보다 다가올 빈 칸에 집중하세요.`,
+            `${name}님의 심장은 지금 이 순간에도 당신을 위해 뛰고 있습니다.`,
+            `인생은 한 번뿐이지만, 제대로 산다면 한 번으로도 충분합니다.`,
+
+            `${name}님은 이미 약 ${livedWeeks.toLocaleString()}주를 살아냈습니다.`,
+            `앞으로 남은 ${remainingWeeks.toLocaleString()}주는 선택의 여지입니다.`,
+            `오늘은 ${name}님의 인생에서 다시 오지 않는 하루입니다.`,
+            `시간은 줄어들고 있지만, 의미는 늘릴 수 있습니다.`,
+            `${name}님의 인생 그래프는 아직 끝나지 않았습니다.`,
+
+            `지금의 하루가 미래의 당신을 만듭니다.`,
+            `나이는 ${age.toFixed(2)}년이지만, 가능성은 아직 측정 불가입니다.`,
+            `${remainingWeeks.toLocaleString()}번의 월요일이 남아 있습니다.`,
+            `당신은 이미 많은 날을 통과해 여기까지 왔습니다.`,
+            `오늘을 사는 방식이 인생의 밀도를 결정합니다.`,
+
+            `${name}님, 아직 선택하지 않은 길이 더 많습니다.`,
+            `시간은 흐르지만, 방향은 당신의 몫입니다.`,
+            `지금의 불편함은 미래의 자유와 거래 중입니다.`,
+            `당신의 하루는 생각보다 무게가 있습니다.`,
+            `오늘을 미루면 내일이 반복됩니다.`,
+
+            `${remainingWeeks.toLocaleString()}주는 결코 짧은 시간이 아닙니다.`,
+            `지금의 결정이 미래의 기본값이 됩니다.`,
+            `${name}님의 인생은 아직 미완성 상태입니다.`,
+            `완벽한 날은 없지만, 의미 있는 날은 만들 수 있습니다.`,
+            `오늘의 집중이 내일의 여유를 만듭니다.`,
+
+            `당신은 이미 충분히 많은 월요일을 넘겼습니다.`,
+            `지금 이 순간도 인생의 일부로 기록되고 있습니다.`,
+            `시간은 공평하지만, 결과는 그렇지 않습니다.`,
+            `${name}님의 일정표에는 우선순위가 적혀 있습니다.`,
+            `오늘을 존중하는 사람이 인생을 존중합니다.`,
+
+            `${remainingWeeks.toLocaleString()}주는 아직 백지 상태입니다.`,
+            `당신의 하루는 우연처럼 보여도 누적입니다.`,
+            `지금 시작해도 늦지 않았습니다.`,
+            `오늘의 작은 변화가 인생의 방향을 바꿉니다.`,
+            `${name}님의 선택은 미래의 풍경을 바꿉니다.`,
+
+            `인생은 길이가 아니라 밀도입니다.`,
+            `지금의 노력이 미래의 당연함이 됩니다.`,
+            `당신의 시간은 생각보다 비쌉니다.`,
+            `오늘을 살면 내일이 덜 두렵습니다.`,
+            `아직 남아 있다는 사실 자체가 희망입니다.`,
+
+            `${name}님, 당신의 인생에는 아직 여백이 많습니다.`,
+            `시간은 돌아오지 않지만, 오늘은 아직 남아 있습니다.`,
+            `당신은 이미 시작선 위에 서 있습니다.`,
+            `오늘을 견뎌낸 것만으로도 충분한 날이 있습니다.`,
+            `인생은 완벽함이 아니라 지속성입니다.`,
+
+            `${remainingWeeks.toLocaleString()}주는 당신의 것입니다.`,
+            `지금의 하루는 미래의 기억이 됩니다.`,
+            `당신의 하루는 결코 사소하지 않습니다.`,
+            `오늘의 선택은 내일의 기준점입니다.`,
+            `지금 이 주는 다시 살 수 없습니다.`
+        ];
+
+        const combined = [...quotes_base, ...dynamicQuotes];
+        return combined[Math.floor(Math.random() * combined.length)];
+    }
+
+
+    const historyData = [
+        { year: 1905, text: "을사늑약: 대한제국의 외교권이 박탈되다" },
+        { year: 1910, text: "한일병합조약: 일제강점기 시작" },
+        { year: 1919, text: "3.1 운동: 민족 자결을 외친 전국적 독립운동" },
+        { year: 1919, text: "대한민국 임시정부 수립: 독립국가의 불씨" },
+
+        { year: 1945, text: "광복: 일제로부터 해방, 분단의 시작" },
+        { year: 1948, text: "대한민국 정부 수립: 제1공화국 출범" },
+        { year: 1950, text: "6.25 전쟁 발발: 한반도를 뒤흔든 전쟁" },
+        { year: 1953, text: "정전협정 체결: 전쟁은 멈췄으나 평화는 오지 않다" },
+
+        { year: 1963, text: "박정희 대통령 취임: 제3공화국 출범" },
+        { year: 1979, text: "10.26 사건: 박정희 대통령 피살" },
+
+        { year: 1980, text: "5.18 민주화운동: 민주주의를 향한 위대한 발걸음" },
+        { year: 1981, text: "전두환 대통령 취임: 제5공화국 시작" },
+        { year: 1987, text: "6월 민주항쟁: 대통령 직선제 쟁취" },
+        { year: 1988, text: "노태우 대통령 취임: 민주화 이후 첫 정부" },
+
+        { year: 1993, text: "김영삼 대통령 취임: 문민정부 출범" },
+        { year: 1997, text: "IMF 외환위기: 국가 부도의 위기" },
+        { year: 1998, text: "김대중 대통령 취임: 첫 평화적 정권교체" },
+
+        { year: 2000, text: "남북 정상회담: 분단 이후 첫 만남" },
+        { year: 2002, text: "한일 월드컵: 4강 신화와 거리 응원" },
+        { year: 2003, text: "노무현 대통령 취임: 참여정부 출범" },
+
+        { year: 2008, text: "이명박 대통령 취임: 실용정부 표방" },
+        { year: 2012, text: "박근혜 대통령 취임: 첫 여성 대통령" },
+
+        { year: 2014, text: "세월호 참사: 사회 전체에 남긴 깊은 상처" },
+        { year: 2016, text: "촛불 집회 시작: 시민이 광장을 채우다" },
+        { year: 2017, text: "박근혜 대통령 탄핵 인용: 헌정 사상 첫 파면" },
+        { year: 2017, text: "문재인 대통령 취임: 촛불 이후의 정부" },
+        { year: 2020, text: "코로나19 팬데믹: 일상이 멈춘 시간" },
+
+        { year: 2022, text: "윤석열 대통령 취임: 국가 멸망의 시작" },
+        { year: 2023, text: "고물가·고금리 시대: 체감 경제 위기" },
+        { year: 2024, text: "계엄령... 윤석열 탄핵소추" },
+        { year: 2025, text: "이재명 대통령 취임: 되찾은 민주주의" },
+        { year: 2026, text: "대한민국 현재진행형: 기록은 아직 끝나지 않다" }
+    ];
+
+
+    function getExpectancy(year) {
+        if (year < 1970) return 100;
+        if (year < 1990) return 100;
+        if (year < 2010) return 115;
+        return 120;
+    }
+
+    function startAnalysis() {
+        const nameInput = document.getElementById('userName').value.trim();
+        const name = nameInput || "Vojager";
+        const birthStr = document.getElementById('birthDate').value;
+        if (!birthStr) return alert('생년월일을 정확히 입력해주세요.');
+
+        const birthDate = new Date(birthStr);
+        if (birthDate > new Date()) return alert('미래의 날짜는 입력할 수 없습니다.');
+
+        const expectancy = getExpectancy(birthDate.getFullYear());
+        
+        document.getElementById('input-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+
+        document.getElementById('display-header').innerText = `${name}.`;
+        document.getElementById('bg-age-big').innerText = new Date().getFullYear() - birthDate.getFullYear();
+        document.getElementById('display-sub').innerText = `${birthStr} 탄생 | 시스템 정상 작동 중`;
+        document.getElementById('expectancy-label').innerText = `예상수명 ${expectancy}세`;
+
+        if (timer) clearInterval(timer);
+        timer = setInterval(() => updateRealtime(birthDate, expectancy, name), 50);
+
+        renderGrid(birthDate, expectancy);
+        renderTimeline(birthDate, name, expectancy);
+    }
+
+    function updateRealtime(birthDate, expectancy, name) {
+        const now = new Date();
+        const diffMs = now - birthDate;
+        const diffSec = diffMs / 1000;
+        const diffDays = diffSec / 86400;
+        const age = diffDays / 365.2425;
+
+        document.getElementById('rt-age').innerText = age.toFixed(8);
+        document.getElementById('rt-seconds').innerText = Math.floor(diffSec).toLocaleString();
+
+        const stats = [
+            { label: "지구의 이동 거리", val: Math.floor(diffDays * 2570000).toLocaleString(), unit: "km", desc: "태양 주위를 공전하며 이동한 총 거리입니다." },
+            { label: "지금까지의 식사량", val: Math.floor(diffDays * 2.1).toLocaleString(), unit: "kg", desc: "당신을 구성하기 위해 섭취한 영양의 무게." },
+            { label: "수면 누적 시간", val: (diffDays / 3).toFixed(1), unit: "일", desc: "꿈의 세계에서 보낸 신비로운 시간입니다." },
+            { label: "심장 뛴 횟수", val: Math.floor(diffSec * 1.2).toLocaleString(), unit: "회", desc: "단 일초의 휴식도 없이 당신을 살린 엔진의 기록." },
+            { label: "머리카락 누적 길이", val: (diffDays * 0.035).toFixed(1), unit: "cm", desc: "시간의 흐름이 몸으로 직접 나타난 길이." },
+            { label: "내뱉은 이산화탄소", val: Math.floor(diffDays * 0.95).toLocaleString(), unit: "kg", desc: "지구의 숲과 호흡하며 주고받은 에너지의 양." },
+            { label: "스마트폰과 함께", val: (diffDays * 0.28).toFixed(1), unit: "일", desc: "작은 화면 속 세상에 머물렀던 시간들." },
+            { label: "총 눈 깜빡임", val: Math.floor(diffSec * 0.35).toLocaleString(), unit: "회", desc: "세상을 필름처럼 담아낸 셔터의 횟수." }
+        ];
+
+        const statsContainer = document.getElementById('dynamic-stats');
+        statsContainer.innerHTML = stats.map(s => `
+            <div class="p-6 bg-white border border-gray-100 rounded-[28px] shadow-sm hover:shadow-md transition-all">
+                <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">${s.label}</p>
+                <p class="text-2xl font-black text-gray-900">${s.val}<span class="text-xs ml-1.5 text-red-500 font-bold">${s.unit}</span></p>
+                <p class="text-[11px] text-gray-400 mt-2 font-medium leading-relaxed">${s.desc}</p>
+            </div>
+        `).join('');
+
+        if (!document.getElementById('random-quote').innerText || Math.floor(diffSec) % 30 === 0) {
+            document.getElementById('random-quote').innerText = getRichQuote(name, age, expectancy);
+        }
+    }
+
+    function renderGrid(birthDate, expectancy) {
+        const grid = document.getElementById('life-grid');
+        grid.innerHTML = '';
+        const now = new Date();
+        const livedWeeks = Math.floor((now - birthDate) / (1000 * 60 * 60 * 24 * 7));
+        const totalWeeks = expectancy * 52;
+
+        for (let i = 0; i < totalWeeks; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            const year = Math.floor(i / 52);
+            if (i < livedWeeks) cell.classList.add('past');
+            if (i % 52 === 0 && (year % 10 === 0)) cell.classList.add('milestone');
+            grid.appendChild(cell);
+        }
+    }
+
+    function renderTimeline(birthDate, name, expectancy) {
+        const box = document.getElementById('history-box');
+        const birthYear = birthDate.getFullYear();
+        const nowYear = new Date().getFullYear();
+        
+        let events = [
+            { year: birthYear, text: `${name}가 태어난 날`, type: 'me' },
+            { year: birthYear + 7, text: "초등학교 입학", type: 'me' },
+            { year: birthYear + 13, text: "중학교 입학", type: 'me' },
+            { year: birthYear + 16, text: "고등학교 입학", type: 'me' },
+            { year: birthYear + 19, text: "성인이 되는 해", type: 'me' },
+            { year: birthYear + expectancy, text: `인생 마감 예상 (${expectancy}세)`, type: 'future' }
+        ];
+
+        historyData.forEach(h => {
+            if (h.year >= birthYear && h.year <= nowYear) events.push({ ...h, type: 'world' });
+        });
+
+        events.sort((a, b) => a.year - b.year);
+        box.innerHTML = events.map(e => {
+            const isFuture = e.year > nowYear;
+            let typeLabel = e.type === 'me' ? '개인' : (e.type === 'world' ? '역사' : '미래');
+            let colorClass = e.type === 'me' ? 'text-red-600' : (e.type === 'world' ? 'text-gray-900' : 'text-gray-300 italic');
+            
+            return `
+                <div class="flex gap-8 items-start">
+                    <div class="flex flex-col items-center min-w-[50px]">
+                        <span class="font-black text-xl ${isFuture ? 'text-gray-200' : 'text-gray-900'}">${e.year}</span>
+                        <span class="text-[9px] font-black uppercase text-gray-300 tracking-tighter">${typeLabel}</span>
+                    </div>
+                    <div class="${colorClass} pt-1.5">
+                        <p class="font-bold text-base leading-tight">${e.text}</p>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function captureReport() {
+        const btn = event.currentTarget;
+        const originalText = btn.innerText;
+        btn.innerText = "리포트 생성 중...";
+        
+        const name = document.getElementById('userName').value.trim() || "VOYAGER";
+        document.getElementById('cap-name').innerText = name.toUpperCase() + "'S LOG";
+        document.getElementById('cap-date').innerText = new Date().toISOString().split('T')[0];
+        
+        const age = document.getElementById('rt-age').innerText;
+        const sec = document.getElementById('rt-seconds').innerText;
+        document.getElementById('cap-age').innerText = age;
+        document.getElementById('cap-sec').innerText = sec;
+
+        const dynamicStats = document.querySelectorAll('#dynamic-stats > div');
+        let statsHTML = '';
+        // 캡처용 4개 지표 선택 (순서 고정으로 겹침 방지)
+        const selectedIndices = [0, 3, 5, 2]; 
+        selectedIndices.forEach(idx => {
+            if (dynamicStats[idx]) {
+                const label = dynamicStats[idx].querySelector('p:nth-child(1)').innerText;
+                const value = dynamicStats[idx].querySelector('p:nth-child(2)').innerText;
+                statsHTML += `
+                    <div class="space-y-3">
+                        <p class="text-[12px] text-gray-400 uppercase font-black tracking-widest">${label}</p>
+                        <p class="text-3xl font-black text-gray-900 break-words">${value}</p>
+                    </div>`;
+            }
+        });
+        document.getElementById('cap-stats-list').innerHTML = statsHTML;
+        document.getElementById('cap-quote').innerText = document.getElementById('random-quote').innerText;
+
+        // 약간의 지연을 주어 DOM 업데이트 보장
+        setTimeout(async () => {
+            try {
+                const canvas = await html2canvas(document.getElementById('capture-area'), { 
+                    scale: 2,
+                    backgroundColor: "#ffffff",
+                    useCORS: true,
+                    logging: false
+                });
+                const link = document.createElement('a');
+                link.download = `LIFE_REPORT_${name}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } catch (e) {
+                console.error(e);
+                alert("이미지 생성에 실패했습니다.");
+            } finally {
+                btn.innerText = originalText;
+            }
+        }, 100);
+    }
+</script>
+</body>
+</html>
